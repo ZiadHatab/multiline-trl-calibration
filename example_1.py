@@ -100,7 +100,7 @@ if __name__ == '__main__':
     offset = line_lengths[0]
     line_lengths = [i - offset for i in line_lengths]  # to set the reference the same as my code
     measured = [L1, SHORT, L2, L3, L4, L5, L6]
-    cal_skrf = rf.NISTMultilineTRL(
+    cal_skrf = rf.calibration.NISTMultilineTRL(
         measured = measured,
         Grefls = [-1],
         l = line_lengths,

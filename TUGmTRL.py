@@ -75,30 +75,20 @@ def compute_G_with_takagi(A):
     lambd = s[0]*s[1]  # this is the eigenvalue of the weighted eigenvalue problem (squared Frobenius norm of W)
     return G, lambd
 
-def WLS(x,y,w=1):
-    # Weighted least-squares for a single parameter estimation
-    x = x*(1+0j) # force x to be complex type
-    return (x.conj().dot(w).dot(y))/(x.conj().dot(w).dot(x))
-
-def Vgl(N):
-    # inverse covariance matrix for propagation constant computation
-    return np.eye(N-1, dtype=complex) - (1/N)*np.ones(shape=(N-1, N-1), dtype=complex)
-
 def compute_gamma(z, lengths, gamma_est, inx=None):
-    # gamma = alpha + 1j*beta is determined through linear weighted least-squares.
+    # gamma = alpha + 1j*beta is determined through linear least-squares
     # when inx is None, reference the line that minimizes the largest length difference
     # (smallest max baseline), which maximizes the unwrapping margin |dbeta*(l-l_ref)| < pi.
     if inx is None:
         inx = np.argmin([abs(lengths - l).max() for l in lengths])
     lengths = lengths - lengths[inx]
     z = z/z[inx]
-    del_inx = np.arange(len(lengths)) != inx  # get rid of the reference line (i.e., thru)
 
-    l = -lengths[del_inx]
-    gamma_l = np.log(z[del_inx])
-    n = np.round( (gamma_l - gamma_est*l).imag/np.pi/2 )
-    gamma_l = gamma_l - 1j*2*np.pi*n # unwrap
-    gamma = WLS(l, gamma_l, Vgl(len(l)+1))
+    psi = np.log(z)
+    n = np.round( (psi + gamma_est*lengths).imag/np.pi/2 )
+    psi = psi - 1j*2*np.pi*n # unwrap
+    Y = np.column_stack((-lengths, np.ones(len(lengths))))  # psi = -lengths*gamma + kappa
+    gamma = np.linalg.lstsq(Y, psi, rcond=None)[0][0] # linear least-squares fit
 
     return gamma.real + 1j*abs(gamma.imag) # ensure delay is positive (causality) in case unwrapping is not perfect.
 
@@ -232,7 +222,7 @@ def mTRL(Slines, lengths, Sreflect, gamma_est, reflect_est, reflect_offset,
     s21 = vh[0,:]/vh[0,0]  # this is exp(-gamma*length) (normalized to the thru)
     # k2a11b11 = u[1,0]/u[0,0]   # k^2*a11*b11
 
-    ## compute propagation constant using linear weighted least-squares
+    ## compute propagation constant
     # gamma1 from the Takagi decomposition (z from matrix G): used for sign selection,
     # the reflect offset, and as the estimate handed to the next frequency point.
     gamma1 = compute_gamma(z, lengths, gamma_est)
